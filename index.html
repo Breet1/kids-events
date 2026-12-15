@@ -310,7 +310,11 @@
     <div id="csMovies"></div>
     <div class="cs-h">New shows coming soon</div>
     <div id="csShows"></div>
-    <p style="color:rgba(255,255,255,.7);font-size:.78rem;margin-top:10px">Streaming dates can shift — double-check the app before promising the girls.</p>
+    <div class="cs-h" id="csMoviesOutH">Films that came out this year</div>
+    <div id="csMoviesOut"></div>
+    <div class="cs-h" id="csShowsOutH">Shows that came out this year</div>
+    <div id="csShowsOut"></div>
+    <p style="color:rgba(255,255,255,.7);font-size:.78rem;margin-top:10px">Streaming dates can shift — double-check the app before promising the girls. Checked Dec 15 across Netflix, Disney+, Apple TV, Hulu, Prime Video, HBO Max, Peacock and PBS Kids; Apple TV, Prime Video and PBS Kids have nothing else dated yet for early 2027.</p>
   </section>
 
   <footer>
@@ -851,10 +855,15 @@ const SHOWS = [
   { m:"Sep", n:"—",  title:"Hey A.J.!", meta:"Disney Jr. · new preschool series" },
   { m:"Sep", n:"—",  title:"Mark Rober's CrunchLabs — Season 5", meta:"Netflix · fun science builds for Waverly" },
   { m:"Nov", n:"—",  title:"Steps", meta:"Netflix · new family film this November" },
+  { m:"Dec", n:"16", title:"Bluey Cookalongs", meta:"Disney+ · families cook Bluey-themed dishes · both girls" },
+  { m:"Dec", n:"20", title:"Teen Titans Go! — Season 9", meta:"HBO Max (Hulu from Dec 28) · better for Waverly" },
+  { m:"Dec", n:"21", title:"Kung Fu Panda 4", meta:"Peacock · arrives for winter break, Sing 2 follows Dec 22" },
+  { m:"Dec", n:"25", title:"Dunk the Halls", meta:"Disney+ · Christmas Day live stream from Magic Kingdom with Mickey and friends" },
   { m:"Dec", n:"28", title:"CoComelon — Season 16", meta:"Netflix · for Tatum, lands in winter break" },
   { m:"Jan", n:"1",  title:"Mark Rober's Schooled!", meta:"Netflix · inventor competition, more episodes Jan 8 · for Waverly" },
   { m:"Feb", n:"1",  title:"Gabby's Dollhouse — Season 15", meta:"Netflix · perfect for both girls" },
   { m:"Feb", n:"5",  title:"Slumberkins — Season 2", meta:"Apple TV · gentle puppet series about feelings · for Tatum" },
+  { m:"Feb", n:"—",  title:"Oswald", meta:"Disney+ · three-part live-action and animated miniseries · day not settled (Feb 17 or 27)" },
   { m:"Mar", n:"1",  title:"Sesame Street — Season 57, Volume 2", meta:"Netflix · for Tatum" },
   { m:"Mar", n:"—",  title:"Skye's Pup Squad", meta:"Nickelodeon · new PAW Patrol spin-off this month" },
   { m:"Apr", n:"14", title:"Gabby's Dollhouse: Makers and Bakers — new episodes", meta:"Netflix · date reported, Netflix says only \"April\"" },
@@ -934,10 +943,11 @@ function cardHTML(ev, past){
 
 /* ---------- calendar ---------- */
 EVENTS.sort((a,b) => a.d.localeCompare(b.d));
+/* past events drop off automatically: only today onward is shown */
+for (let i = EVENTS.length-1; i >= 0; i--) if (EVENTS[i].d < todayStr) EVENTS.splice(i,1);
 const byDate = {};
 EVENTS.forEach(ev => (byDate[ev.d] = byDate[ev.d] || []).push(ev));
-let selected = byDate[todayStr] ? todayStr : null;
-if (!selected) { selected = Object.keys(byDate).sort().find(d => d >= todayStr) || "2026-09-12"; }
+let selected = todayStr;   // always open on today; the next event is shown underneath when today is empty
 
 const MONTHS = [ {y:2026,m:8}, {y:2026,m:9}, {y:2026,m:10}, {y:2026,m:11},
                  {y:2027,m:0}, {y:2027,m:1}, {y:2027,m:2}, {y:2027,m:3}, {y:2027,m:4}, {y:2027,m:5} ]; // Sep 2026 – Jun 2027 (0-indexed)
@@ -975,7 +985,7 @@ function buildCalendar(){
     const evs = byDate[c.d] || [];
     const acts = showActs ? (byDateAct[c.d] || []) : [];
     const off = !c.other && DAYS_OFF[c.d];
-    const has = (evs.length > 0 || acts.length > 0 || off) && !c.other;
+    const has = (evs.length > 0 || acts.length > 0 || off || c.d===todayStr) && !c.other;
     const fits = [...new Set(evs.map(e=>e.fit))].slice(0,3);
     if (acts.length && fits.length < 3) fits.push("act");
     const cls = ["cell", c.other?"other":"", has?"has":"", off?"off":"", c.d===selected&&has?"sel":"", c.d===todayStr?"today":""].filter(Boolean).join(" ");
@@ -994,8 +1004,14 @@ function renderDayDetail(){
   const off = DAYS_OFF[selected];
   const offBanner = off ? `<div class="off-banner">${icon("i-spark")} <span><b>${off}</b> — both girls free all day, so daytime events and museums are in play.</span></div>` : "";
   const empty = (!evs.length && !acts.length && off) ? `<div class="off-banner">${icon("i-check")} <span>Nothing booked yet — good day for the Children's Museum, Phipps, or library storytime.</span></div>` : "";
+  let nextUp = "";
+  if (!evs.length && selected === todayStr){
+    const nx = Object.keys(byDate).sort().find(d => d > todayStr);
+    nextUp = `<div class="off-banner">${icon("i-check")} <span>${acts.length||off ? "No events today." : "Nothing on the calendar today."}${nx ? " Next up is <b>"+fmtDay(nx)+"</b>." : ""}</span></div>`
+      + (nx ? `</div><div class="day"><h2>Next up · ${fmtDay(nx)}</h2>${byDate[nx].map(ev=>cardHTML(ev,false)).join("")}` : "");
+  }
   box.innerHTML = `<div class="day"><h2>${fmtDay(selected)}${selected===todayStr?' <span class="today-pill">Today</span>':''}</h2>
-    ${offBanner}${actsHtml}${evs.map(ev=>cardHTML(ev, selected<todayStr)).join("")}${empty}</div>`;
+    ${offBanner}${actsHtml}${evs.map(ev=>cardHTML(ev, false)).join("")}${nextUp || empty}</div>`;
 }
 document.getElementById("calGrid").addEventListener("click", e => {
   const btn = e.target.closest(".cell.has"); if (!btn) return;
@@ -1038,8 +1054,23 @@ document.getElementById("ongoing").innerHTML = ONGOING.map(ev=>cardHTML(ev,false
 const csCard = it => `<div class="cs-card">
   <div class="cs-date"><div class="m">${it.m}</div><div class="n">${it.n}</div></div>
   <div class="cs-body"><div class="cs-title">${it.title}</div><div class="cs-meta">${it.meta}</div></div></div>`;
-document.getElementById("csMovies").innerHTML = MOVIES.map(csCard).join("");
-document.getElementById("csShows").innerHTML = SHOWS.map(csCard).join("");
+/* Each item sorts itself by date: today or later = coming soon; earlier = came out (kept for 6 months).
+   Year: set y on an item, otherwise Sep–Dec = 2026 and Jan–Aug = 2027. "—" means sometime that month. */
+const CS_MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const csDate = it => { const mi = CS_MON.indexOf(it.m), y = it.y || (mi >= 8 ? 2026 : 2027);
+  const day = /^\d+$/.test(it.n) ? +it.n : new Date(y, mi+1, 0).getDate(); return iso(y, mi, day); };
+const csCutoff = (() => { const t = new Date(todayStr+"T12:00:00"); t.setMonth(t.getMonth()-6); return t.toISOString().slice(0,10); })();
+function renderSoon(list, soonId, outId){
+  const items = list.map(it => ({it, d: csDate(it)})).sort((a,b) => a.d.localeCompare(b.d));
+  const soon = items.filter(x => x.d >= todayStr), out = items.filter(x => x.d < todayStr && x.d >= csCutoff).reverse();
+  document.getElementById(soonId).innerHTML = soon.map(x=>csCard(x.it)).join("") || '<p style="color:rgba(255,255,255,.8);font-weight:600">Nothing announced yet.</p>';
+  document.getElementById(outId).innerHTML = out.map(x=>csCard(x.it)).join("");
+  const h = document.getElementById(outId+"H");
+  h.style.display = out.length ? "" : "none";
+  if (out.some(x => x.d.slice(0,4) !== todayStr.slice(0,4))) h.textContent = h.textContent.replace("came out this year","came out recently");
+}
+renderSoon(MOVIES, "csMovies", "csMoviesOut");
+renderSoon(SHOWS, "csShows", "csShowsOut");
 
 /* ---------- tabs ---------- */
 const actSwitch = document.getElementById("actSwitch");
